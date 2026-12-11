@@ -8,6 +8,14 @@ import time
 
 import serial
 
+import io
+import sys
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+else:  # pragma: no cover
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+
 port = sys.argv[1] if len(sys.argv) > 1 else "COM5"
 baud = int(sys.argv[2]) if len(sys.argv) > 2 else 115200
 seconds = float(sys.argv[3]) if len(sys.argv) > 3 else 8.0

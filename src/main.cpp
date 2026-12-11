@@ -11,6 +11,7 @@
 #include "gps.h"
 #include "nrf24.h"
 #include "subghz.h"
+#include "shell.h"
 #include "rfid.h"
 #include "shared.h"
 #include "utils.h"
@@ -2619,26 +2620,12 @@ void handleAboutPage() {
   tft.setCursor(text_x, text_y);
   tft.print("- ");
   tftPrintlnObf(OBF_PN, sizeof(OBF_PN));
-  text_y += lineHeight;
-  tft.setCursor(text_x, text_y);
-  tft.print("- Developed by: ");
+
   tftPrintlnObf(OBF_DN, sizeof(OBF_DN));
   text_y += lineHeight;
   tft.setCursor(text_x, text_y);
   tft.print("- Version: ");
   tft.println(ESP32DIV_VERSION);
-  text_y += lineHeight;
-  tft.setCursor(text_x, text_y);
-  tft.print("- Contact: ");
-  tftPrintlnObf(OBF_EM, sizeof(OBF_EM));
-  text_y += lineHeight;
-  tft.setCursor(text_x, text_y);
-  tft.print("- GitHub: ");
-  tftPrintlnObf(OBF_GH, sizeof(OBF_GH));
-  text_y += lineHeight;
-  tft.setCursor(text_x, text_y);
-  tft.print("- Website: ");
-  tftPrintlnObf(OBF_WB, sizeof(OBF_WB));
 
   tft.setTextFont(1);
   tft.setCursor(10, 300);
@@ -2836,83 +2823,96 @@ void handleButtons() {
 void setup() {
 
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  // 板载 FTDI 接在 UART0：CDC 模式下 core 把 Serial 指向 USB-CDC，
+  // 这里单独把 UART0 也开起来，插 USB 或插 FTDI 都能看到日志和命令行。
+  Serial0.begin(115200);
+#endif
+  // 日志级别在 platformio.ini 里用 -DCORE_DEBUG_LEVEL 控制（当前 0 = 全关）。
+  // 那是编译期裁剪：NimBLE 的 console_printf 与 core 的 log_x 都不受运行时
+  // esp_log_level_set 影响，所以这里不做运行时设置。
   // 复位原因：1=上电 3=软件 4=panic 5=INT_WDT 6=TASK_WDT 7=WDT 9=欠压
-  Serial.printf("[boot] start reset=%d\n", (int)esp_reset_reason());
+  BOARD_UART.printf("[boot] start reset=%d\r\n", (int)esp_reset_reason());
 
-  Serial.println("[boot] tft.init");
+  BOARD_UART.println("[boot] tft.init");
   // tft.init() 必须先跑：它内部会调用 SPI.begin(TFT_SCLK, TFT_MISO, TFT_MOSI, -1)
   // 把 TFT/SD 共用的这条总线按本板引脚启动起来。之后 initSDCard() 再调
   // SPI.begin(...) 会因为总线已启动而直接返回，SD 只是换 CS（4）。
   // 顺序反过来会让 SD 抢先占用总线，TFT 引脚就永远配不上了。
   tft.init();
   tft.setRotation(TFT_ROTATION);
-  Serial.println("[boot] tft ok");
+  BOARD_UART.println("[boot] tft ok");
 
   ledcSetup(PWM_CHANNEL, PWM_FREQ, PWM_RESOLUTION);
   ledcAttachPin(BACKLIGHT_PIN, PWM_CHANNEL);
   setBrightness(100);
 
   // FT6336 走 I2C，独立于上面那条 SPI 总线；触摸要早于任何界面交互初始化。
-  Serial.println("[boot] touch");
+  BOARD_UART.println("[boot] touch");
   setupTouchscreen();
-  Serial.println("[boot] touch ok");
+  BOARD_UART.println("[boot] touch ok");
 
   applyThemeToPalette(settings().theme);
 
   tft.fillScreen(TFT_BLACK);
 
-  loading(100, UI_ICON, 0, 0, 2, true);
 
   tft.fillScreen(TFT_BLACK);
 
-  Serial.println("[boot] logo");
+  BOARD_UART.println("[boot] logo");
   displayLogo(TFT_WHITE, 500);
-  Serial.println("[boot] logo ok");
+  BOARD_UART.println("[boot] logo ok");
 
-  Serial.println("[boot] sd");
+  BOARD_UART.println("[boot] sd");
   initSDCard();
-  Serial.println("[boot] sd ok");
+  BOARD_UART.println("[boot] sd ok");
 
-  Serial.println("[boot] settings");
+  BOARD_UART.println("[boot] settings");
   settingsLoad();
   applyThemeToPalette(settings().theme);
   setBrightness(settings().brightness);
-  Serial.println("[boot] settings ok");
+  BOARD_UART.println("[boot] settings ok");
 
 #if HAS_PCF8574_BUTTONS
   if (!initPcf8574Buttons()) {
-    Serial.println("PCF8574 buttons unavailable");
+    BOARD_UART.println("PCF8574 buttons unavailable");
   }
 #else
-  Serial.println("PCF8574 buttons disabled for this board");
+  BOARD_UART.println("PCF8574 buttons disabled for this board");
 #endif
 
-  Serial.println("[boot] BLE init");
+  BOARD_UART.println("[boot] BLE init");
   BLEDevice::init(ESP32DIV_NAME);
 
 #if FEATURE_BLE_DUCKY
   Ducky::setup();
 #endif
 
-  Serial.println("[boot] background tasks");
+  BOARD_UART.println("[boot] background tasks");
   WifiScan::startBackgroundScanner();
   BleScan::startBackgroundScanner();
   startStatusBarTask();
 
-  Serial.println("[boot] draw menu");
+  BOARD_UART.println("[boot] draw menu");
   menu_initialized = false;
-  Serial.println("[boot] read battery");
+  BOARD_UART.println("[boot] read battery");
   currentBatteryVoltage = readBatteryVoltage();
-  Serial.println("[boot] display menu");
+  BOARD_UART.println("[boot] display menu");
   displayMenu();
-  Serial.println("[boot] draw status");
+  BOARD_UART.println("[boot] draw status");
   drawStatusBar(currentBatteryVoltage, false);
 
   last_interaction_time = millis();
-  Serial.println("[boot] ready");
+  BOARD_UART.println("[boot] ready");
+
+  // 串口命令行：主菜单状态下可以用 ls / cd / cat 浏览 SD 卡。
+  SerialShell::begin();
 }
 
 void loop() {
+  // 只在没有功能界面占用串口时才解析命令（Serial Monitor 会读同一个 UART）。
+  SerialShell::poll();
+
   applyThemeToPalette(settings().theme);
   handleButtons();
   updateStatusBar();

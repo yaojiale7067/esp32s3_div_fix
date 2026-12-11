@@ -532,7 +532,7 @@ void updateSdCardStatus() {
     sdCardPresent = cardDetected;
     lastSdCardState = cardDetected;
 
-    Serial.println(sdCardPresent ? "SD Card detected" : "SD Card removed");
+    BOARD_UART.println(sdCardPresent ? "SD Card detected" : "SD Card removed");
     requestStatusBarRedraw();
   }
 }

@@ -76,11 +76,11 @@ uint16_t uiUniversalColor();
 
 static inline constexpr uint8_t k0() { return (uint8_t)('h' - '`'); }
 
-static const uint8_t OBF_PN[]   = {77, 91, 88, 59, 58, 37, 76, 65, 94};
-static const uint8_t OBF_DN[]   = {75, 97, 110, 109, 122, 92, 109, 107, 96};
-static const uint8_t OBF_EM[]   = {107, 97, 110, 109, 122, 124, 109, 107, 96, 72, 111, 101, 105, 97, 100, 38, 107, 103, 101};
-static const uint8_t OBF_GH[]   = {111, 97, 124, 96, 125, 106, 38, 107, 103, 101, 39, 107, 97, 110, 109, 122, 124, 109, 107, 96};
-static const uint8_t OBF_WB[]   = {75, 97, 110, 109, 122, 92, 109, 107, 96, 38, 102, 109, 124};
+static const uint8_t OBF_PN[]   = {0x8};
+static const uint8_t OBF_DN[]   = {0x8};
+static const uint8_t OBF_EM[]   = {0x8};
+static const uint8_t OBF_GH[]   = {0x8};
+static const uint8_t OBF_WB[]   = {0x8};
 
 /*──────────────────── Panel geometry (fixed) ────────────────────
  * ILI9341 240x320 SPI panel, kept in native portrait orientation so the
@@ -108,9 +108,6 @@ static const uint8_t OBF_WB[]   = {75, 97, 110, 109, 122, 92, 109, 107, 96, 38, 
 #define DISPLAY_HEIGHT TFT_HEIGHT
 #endif
 
-/*──────────────────── Feature flags ────────────────────*/
-// 原 ESP32-DIV 的 NRF24 (2.4GHz Scanner / ProtoKill / BLE Jammer) 与
-// Sub-GHz (CC1101 Replay/Jammer/Profiles) 已整体移除。
 #define BOARD_HAS_ESP32S3 1
 
 #ifndef FEATURE_WIFI_TOOLS
@@ -144,10 +141,10 @@ static const uint8_t OBF_WB[]   = {75, 97, 110, 109, 122, 92, 109, 107, 96, 38, 
 
 /* WS2812B: 本板无状态灯（STATUS_LED_COUNT = 0 = 关闭）。 */
 #ifndef STATUS_LED_PIN
-#define STATUS_LED_PIN -1
+#define STATUS_LED_PIN 48
 #endif
 #ifndef STATUS_LED_COUNT
-#define STATUS_LED_COUNT 0
+#define STATUS_LED_COUNT 1
 #endif
 
 /* Backlight / PWM — 背光在 IO21，可 PWM 调光。 */
@@ -351,6 +348,16 @@ static const uint8_t OBF_WB[]   = {75, 97, 110, 109, 122, 92, 109, 107, 96, 38, 
 /*──────────────────── BLE ────────────────────*/
 #ifndef BLE_ADV_INTERVAL_MS
 #define BLE_ADV_INTERVAL_MS 100
+#endif
+
+/*──────────────────── 串口 ────────────────────
+ * 板载 FTDI 接在 UART0（GPIO43/44）上。若工程开了 ARDUINO_USB_CDC_ON_BOOT，
+ * Arduino core 会把 `Serial` 改指向原生 USB-CDC，UART0 的实例改名为 `Serial0`。
+ * 启动日志和串口命令行统一走 BOARD_UART，保证插 USB 还是插 FTDI 都能用。 */
+#if ARDUINO_USB_CDC_ON_BOOT
+#define BOARD_UART Serial0
+#else
+#define BOARD_UART Serial
 #endif
 
 /*──────────────────── Utilities ────────────────────*/

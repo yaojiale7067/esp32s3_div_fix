@@ -126,7 +126,54 @@ python tools/serial_probe.py COM5 115200 12 noreset
 
 > **为什么要 `noreset`**：脚本脉冲 DTR 强制复位时，UART 线上会有毛刺，复位后头几十毫秒的输出会被吞掉，看起来像「卡死在 `tft.init()`」。排查启动问题时一定要用 `noreset`，或者先用 esptool 硬复位再立刻读。
 
-当前构建占用：**Flash 54.7%（约 1.68MB / 3.08MB）**，**RAM 34.8%（约 114KB / 320KB）**。
+当前构建占用：**Flash 53.1%（约 1.63MB / 3.08MB）**，**RAM 34.8%（约 114KB / 320KB）**。
+
+### 串口命令行（浏览 SD 卡）
+
+板子启动完成后，串口（115200）会出现提示符，可以直接用命令浏览 SD 卡，不用进菜单：
+
+```
+[shell] SD console ready, type 'help' for commands
+esp32-div:/> 
+```
+
+| 命令 | 说明 |
+|---|---|
+| `help` / `?` | 命令列表 |
+| `pwd` | 显示当前目录 |
+| `ls [path]` | 列目录（目录排在前面，带大小与合计；也可只给一个文件） |
+| `cd [path]` | 进入目录，支持 `/`、`..`；`cd /` 回根目录 |
+| `cat <file> [n]` | 输出文件内容，默认前 4096 字节，上限 65536 |
+| `sd` / `df` | SD 挂载状态与容量 |
+
+```text
+esp32-div:/> ls
+/:
+  captive_portal                           <DIR>
+  captures                                 <DIR>
+  config                                   <DIR>
+  nrf.csv                                83.7 KB
+  text.txt                                    4 B
+10 entries, 643.2 KB
+
+esp32-div:/> cd /config
+esp32-div:/config> cat settings.json
+--- /config/settings.json (128 B) ---
+{"theme":0,"brightness":100,...}
+--- end ---
+```
+
+几个行为细节：
+
+- 文本文件按行输出，超长行会标 `[truncated]`；二进制文件（含 NUL 或控制字符）自动转成 `00000000 7B 22 ... |{"...|` 的 hexdump。
+- 只在**没有进入任何功能界面**时解析命令——Tools 里的 Serial Monitor 读的是同一个 UART，进功能时命令行自动让路。
+- 路径支持相对与绝对：`cat ../text.txt`、`cat /dht11.json` 都可以。
+- 抓取/脚本化用 `tools/shell_probe.py`：
+  ```bash
+  python tools/shell_probe.py COM5 115200 "ls" "cd /config" "cat settings.json"
+  ```
+
+> **日志级别**：`platformio.ini` 里 `-DCORE_DEBUG_LEVEL=0` 是故意关掉的。这是编译期裁剪，NimBLE 的 `console_printf` 与 core 的 `log_x` 都不受运行时 `esp_log_level_set` 影响——只要开到 5，后台 BLE/WiFi 扫描每两秒就会刷几十行，`ls` / `cat` 的输出会被冲散。需要看库日志时临时改回 5，用完记得改回来。
 
 ### 分区表
 
@@ -165,6 +212,7 @@ python tools/serial_probe.py COM5 115200 12 noreset
 │   ├── ducky.cpp            BLE Rubber Ducky
 │   ├── Touchscreen.cpp/.h   FT6336 驱动与坐标映射
 │   ├── KeyboardUI.cpp/.h    屏幕软键盘
+│   ├── shell.cpp/.h         串口命令行（ls / cd / cat，只读浏览 SD）
 │   ├── SettingsStore.cpp/.h 设置持久化
 │   ├── utils.cpp/.h         状态栏、通知、触摸导航条、SD 初始化等公共件
 │   └── icon.h               位图图标

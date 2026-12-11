@@ -2262,7 +2262,7 @@ void displayScanning() {
   tft.setTextColor(GREEN);
   tft.setCursor(10, 50);
   tft.println("Scanning.");
-  loading(100, ORANGE, 0, 0, 3, true);
+
   tft.setCursor(10, 65);
   tft.println("Wait a moment.");
   isScanning = false;
@@ -3314,7 +3314,7 @@ static void cpCloneDrawNetworkList(int count, const int* idx, int selectedIdx, b
 
 static void cpCloneDrawScanning() {
   cpDrawCloneFrame("Scanning...", "Looking for nearby APs");
-  loading(100, UI_WARN, 0, 0, 3, true);
+
 }
 
 static void cpCloneDrawEmpty() {
@@ -4305,7 +4305,7 @@ void drawScanScreen() {
         tft.setCursor(10, 50);
         tft.setTextColor(GREEN);
         tft.println("Scanning.");
-        loading(100, ORANGE, 0, 0, 3, true);
+
         tft.setCursor(10, 65);
         tft.println("Wait a moment.");
         return;
@@ -4989,7 +4989,7 @@ void drawScanScreen() {
         tft.setCursor(10, 50);
         tft.setTextColor(GREEN);
         tft.println("Scanning.");
-        loading(100, ORANGE, 0, 0, 3, true);
+
         tft.setCursor(10, 65);
         tft.println("Wait a moment.");
         return;
